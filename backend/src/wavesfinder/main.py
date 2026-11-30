@@ -9,21 +9,27 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from wavesfinder import __version__
 from wavesfinder.config import Settings, get_settings
+from wavesfinder.db import create_db_engine, create_session_factory
 from wavesfinder.errors import register_exception_handlers
 from wavesfinder.routers import health
 
 
 @asynccontextmanager
-async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Initialise et libère les ressources partagées au démarrage/arrêt du processus unique."""
     # NOTE : l'état temps réel (file, porte Shazam, registre d'analyses) vit en mémoire
     # dans un seul worker uvicorn (--workers 1).
-    yield
+    try:
+        yield
+    finally:
+        app.state.engine.dispose()
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     """Construit et configure l'application FastAPI WavesFinder."""
     cfg = settings or get_settings()
+    engine = create_db_engine(cfg.database_url)
+    session_factory = create_session_factory(engine)
 
     app = FastAPI(
         title="WavesFinder API",
@@ -38,6 +44,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     app.state.settings = cfg
+    app.state.engine = engine
+    app.state.session_factory = session_factory
 
     app.add_middleware(
         CORSMiddleware,
