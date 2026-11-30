@@ -1,0 +1,37 @@
+# .gitignore — Règles d'exclusion Git pour le backend, le frontend, les secrets et les fichiers temporaires
+
+# Secrets et variables locales (ne jamais committer de vrais secrets)
+.env
+*.env.local
+
+# Frontend (Next.js / pnpm)
+node_modules/
+.next/
+
+# Python / uv / outils de test et lint
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Données locales et bases SQLite
+backend/data/
+backend/local/
+*.db
+*.db-wal
+*.db-shm
+
+# Fichiers audio/vidéo (hors assets/)
+*.mp3
+*.wav
+*.m4a
+*.mp4
+!assets/*.mp3
+!assets/*.wav
+!assets/*.m4a
+!assets/*.mp4
+
+# Système / éditeurs
+.DS_Store
+Thumbs.db
