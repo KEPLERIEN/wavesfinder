@@ -11,7 +11,7 @@ from wavesfinder import __version__
 from wavesfinder.config import Settings, get_settings
 from wavesfinder.db import create_db_engine, create_session_factory
 from wavesfinder.errors import register_exception_handlers
-from wavesfinder.routers import health
+from wavesfinder.routers import analyses, finds, health, results, stats, tags
 
 
 @asynccontextmanager
@@ -57,6 +57,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     register_exception_handlers(app)
     app.include_router(health.router, prefix="/api")
+    app.include_router(finds.router, prefix="/api")
+    app.include_router(tags.router, prefix="/api")
+    app.include_router(analyses.router, prefix="/api")
+    app.include_router(results.router, prefix="/api")
+    app.include_router(stats.router, prefix="/api")
 
     return app
 
