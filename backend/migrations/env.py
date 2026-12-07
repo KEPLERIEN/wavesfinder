@@ -5,14 +5,17 @@ from logging.config import fileConfig
 
 from alembic import context
 
+# Importer le module suffit : chaque modèle s'enregistre dans Base.metadata
+import wavesfinder.models  # noqa: F401
 from wavesfinder.config import get_settings
 from wavesfinder.db import Base, create_db_engine, normalize_database_url
-from wavesfinder.models import AnalysisResult, CacheKey, Find, Track  # noqa: F401
 
 config = context.config
 
 if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+    # disable_existing_loggers=False : lancer les migrations depuis les tests ou l'app
+    # ne doit pas couper les loggers déjà configurés
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 target_metadata = Base.metadata
 

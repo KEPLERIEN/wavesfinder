@@ -1,18 +1,19 @@
-# backend/src/wavesfinder/models.py — Modèles ORM (tracks, analysis_results, cache_keys, finds)
+# backend/src/wavesfinder/models.py — Modèles ORM : morceaux, résultats, trouvailles, tags
 """Définition des tables relationnelles de WavesFinder."""
 
 from datetime import datetime
-from typing import Any
 
 from sqlalchemy import (
     JSON,
     Boolean,
+    Column,
     DateTime,
     Float,
     ForeignKey,
     Index,
     Integer,
     String,
+    Table,
     Text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -65,6 +66,9 @@ class AnalysisResult(Base):
     recognizer: Mapped[str] = mapped_column(String(16), nullable=False)
     peaks: Mapped[list[float] | None] = mapped_column(JSON, nullable=True)
     sound_title: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    # Plateforme et lien de la vidéo analysée, recopiés quand on enregistre la trouvaille
+    platform: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    source_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utcnow
     )
@@ -90,18 +94,40 @@ class CacheKey(Base):
     result: Mapped[AnalysisResult] = relationship(back_populates="cache_keys")
 
 
+# Table de liaison pure (pas de colonne à elle) : une Table suffit, pas besoin d'une classe
+find_tags = Table(
+    "find_tags",
+    Base.metadata,
+    Column("find_id", ForeignKey("finds.id", ondelete="CASCADE"), primary_key=True),
+    Column("tag_id", ForeignKey("tags.id", ondelete="CASCADE"), primary_key=True),
+    Index("ix_find_tags_tag_id", "tag_id"),
+)
+
+
+class Tag(Base):
+    """Étiquette libre (ex. « phonk »), partagée par toutes les trouvailles qui la portent."""
+
+    __tablename__ = "tags"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(32), nullable=False, unique=True)
+
+    finds: Mapped[list["Find"]] = relationship(secondary=find_tags, back_populates="tags")
+
+
 class Find(Base):
-    """Trouvaille enregistrée dans la bibliothèque utilisateur (ressource CRUD centrale)."""
+    """Trouvaille enregistrée dans la bibliothèque (la ressource CRUD centrale)."""
 
     __tablename__ = "finds"
     __table_args__ = (
         Index("ix_finds_created_at", "created_at"),
         Index("ix_finds_kind", "kind"),
         Index("ix_finds_favorite", "favorite"),
+        Index("ux_finds_result_id", "result_id", unique=True),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    # Copie modifiable indépendante de `tracks` pour autoriser l'édition manuelle
+    # Copie modifiable indépendante de `tracks` : corriger un titre ne touche pas le morceau
     title: Mapped[str] = mapped_column(String(200), nullable=False)
     artist: Mapped[str] = mapped_column(String(200), nullable=False)
     cover_url: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -123,13 +149,14 @@ class Find(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utcnow
     )
+    # onupdate : SQLAlchemy remet l'heure à chaque UPDATE, sans y penser dans les routes
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow
     )
 
     track: Mapped[Track | None] = relationship(back_populates="finds")
     result: Mapped[AnalysisResult | None] = relationship(back_populates="finds")
-
-    def to_dict_extra(self) -> dict[str, Any]:
-        """Aide interne pour le débogage."""
-        return {"id": self.id, "title": self.title, "artist": self.artist}
+    # Tags triés par nom : la réponse JSON est stable d'un appel à l'autre
+    tags: Mapped[list[Tag]] = relationship(
+        secondary=find_tags, back_populates="finds", order_by=Tag.name
+    )
