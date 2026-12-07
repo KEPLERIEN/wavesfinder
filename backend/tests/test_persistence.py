@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 
 from wavesfinder.config import Settings
 from wavesfinder.main import create_app
+from wavesfinder.seed import DEMO_FINDS
 
 
 def test_find_survives_restart(settings: Settings) -> None:
@@ -30,3 +31,17 @@ def test_find_survives_restart(settings: Settings) -> None:
     assert response.status_code == 200
     assert response.json() == created
     assert tags == [{"name": "preuve", "count": 1}]
+
+
+def test_demo_seed_only_when_empty(settings: Settings) -> None:
+    """Avec WAVESFINDER_SEED_ON_EMPTY, une base vide reçoit les démos, une seule fois."""
+    seeded = settings.model_copy(update={"seed_on_empty": True})
+    for _ in range(2):  # deux démarrages : le second ne doit rien rajouter
+        app = create_app(seeded)
+        with TestClient(app) as client:
+            body = client.get("/api/finds?limit=100").json()
+        app.state.engine.dispose()
+        assert body["total"] == len(DEMO_FINDS)
+    titles = [item["title"] for item in body["items"]]
+    assert titles[:2] == ["Poker Face", "SPIT IN MY FACE!"]
+    assert all(item["cover_url"] is None for item in body["items"])
