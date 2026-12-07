@@ -12,6 +12,9 @@ def _cmd_openapi() -> int:
     """Exporte le schéma OpenAPI JSON de l'application sur stdout."""
     app = create_app()
     schema = app.openapi()
+    # Sous Windows, une sortie redirigée (`> openapi.json`) est en cp1252 par défaut :
+    # on force l'UTF-8 pour que le fichier soit identique sur toutes les machines
+    sys.stdout.reconfigure(encoding="utf-8", newline="\n")  # type: ignore[union-attr]
     sys.stdout.write(json.dumps(schema, indent=2, ensure_ascii=False) + "\n")
     return 0
 

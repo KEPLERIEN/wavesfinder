@@ -34,7 +34,7 @@
           "finds"
         ],
         "summary": "List Finds",
-        "description": "Liste paginée et filtrée des trouvailles (stub).",
+        "description": "Liste paginée, filtrée (texte, type, plateforme, favori, tag) et triée.",
         "operationId": "list_finds_api_finds_get",
         "parameters": [
           {
@@ -44,7 +44,8 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "string",
+                  "maxLength": 200
                 },
                 {
                   "type": "null"
@@ -121,7 +122,8 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "string",
+                  "maxLength": 32
                 },
                 {
                   "type": "null"
@@ -200,14 +202,14 @@
           "finds"
         ],
         "summary": "Create Find",
-        "description": "Ajoute une trouvaille depuis un résultat ou à la main (stub).",
+        "description": "Ajoute une trouvaille : `{\"result_id\": ...}` depuis un résultat, ou saisie manuelle.",
         "operationId": "create_find_api_finds_post",
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "anyOf": [
+                "oneOf": [
                   {
                     "$ref": "#/components/schemas/FindFromResultCreate"
                   },
@@ -230,6 +232,16 @@
                 }
               }
             }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
           },
           "409": {
             "content": {
@@ -260,7 +272,7 @@
           "finds"
         ],
         "summary": "Get Find",
-        "description": "Retourne le détail d'une trouvaille par identifiant (stub).",
+        "description": "Détail d'une trouvaille.",
         "operationId": "get_find_api_finds__id__get",
         "parameters": [
           {
@@ -311,7 +323,7 @@
           "finds"
         ],
         "summary": "Update Find",
-        "description": "Met à jour partiellement une trouvaille existante (stub).",
+        "description": "Modification partielle : seuls les champs envoyés changent.",
         "operationId": "update_find_api_finds__id__patch",
         "parameters": [
           {
@@ -372,7 +384,7 @@
           "finds"
         ],
         "summary": "Delete Find",
-        "description": "Supprime définitivement une trouvaille (stub).",
+        "description": "Suppression définitive. L'annulation côté interface refait un POST avec les données.",
         "operationId": "delete_find_api_finds__id__delete",
         "parameters": [
           {
@@ -418,7 +430,7 @@
           "tags"
         ],
         "summary": "List Tags",
-        "description": "Retourne les tags de la bibliothèque triés par popularité (stub).",
+        "description": "Tags triés du plus utilisé au moins utilisé (pour l'autocomplétion du formulaire).",
         "operationId": "list_tags_api_tags_get",
         "responses": {
           "200": {
@@ -792,7 +804,7 @@
           "stats"
         ],
         "summary": "Get Stats",
-        "description": "Retourne les statistiques agrégées (stub).",
+        "description": "Compteurs et vitesses moyennes, calculés par la base (COUNT, AVG) et non en Python.",
         "operationId": "get_stats_api_stats_get",
         "responses": {
           "200": {
@@ -1342,7 +1354,8 @@
           "source_url": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 2048
               },
               {
                 "type": "null"
@@ -1394,7 +1407,7 @@
             "anyOf": [
               {
                 "type": "number",
-                "exclusiveMinimum": 0.0
+                "minimum": 0.0
               },
               {
                 "type": "null"
@@ -1416,7 +1429,9 @@
           },
           "tags": {
             "items": {
-              "type": "string"
+              "type": "string",
+              "maxLength": 32,
+              "minLength": 1
             },
             "type": "array",
             "maxItems": 8,
@@ -1434,7 +1449,7 @@
           "artist"
         ],
         "title": "FindCreate",
-        "description": "Création manuelle d'une trouvaille dans la bibliothèque."
+        "description": "Création manuelle d'une trouvaille (titre et artiste obligatoires)."
       },
       "FindFromResultCreate": {
         "properties": {
@@ -1683,7 +1698,8 @@
           "source_url": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 2048
               },
               {
                 "type": "null"
@@ -1735,7 +1751,7 @@
             "anyOf": [
               {
                 "type": "number",
-                "exclusiveMinimum": 0.0
+                "minimum": 0.0
               },
               {
                 "type": "null"
@@ -1759,7 +1775,9 @@
             "anyOf": [
               {
                 "items": {
-                  "type": "string"
+                  "type": "string",
+                  "maxLength": 32,
+                  "minLength": 1
                 },
                 "type": "array",
                 "maxItems": 8
@@ -1784,7 +1802,7 @@
         },
         "type": "object",
         "title": "FindUpdate",
-        "description": "Mise à jour partielle d'une trouvaille (PATCH)."
+        "description": "Mise à jour partielle (PATCH) : seuls les champs envoyés changent."
       },
       "HTTPValidationError": {
         "properties": {

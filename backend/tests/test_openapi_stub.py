@@ -39,18 +39,16 @@ def test_openapi_json_file_is_up_to_date() -> None:
     assert on_disk == app.openapi()
 
 
-def test_stub_routes_smoke() -> None:
-    """Vérifie que les routes stub répondent avec les statuts attendus."""
-    app = create_app(Settings(database_url="sqlite:///:memory:"))
-    with TestClient(app) as client:
-        assert client.get("/api/finds").status_code == 200
-        assert client.get("/api/tags").status_code == 200
-        assert client.get("/api/stats").status_code == 200
-        assert client.get("/api/recent").status_code == 200
-        res = client.post(
-            "/api/analyses",
-            json={"url": "https://vm.tiktok.com/example/", "pass": 0},
-        )
-        assert res.status_code == 202
-        assert client.get("/api/analyses/a1b2").status_code == 200
-        assert client.get("/api/results/q8Zr2xLk").status_code == 200
+def test_stub_routes_smoke(client: TestClient) -> None:
+    """Vérifie que toutes les routes du contrat répondent avec les statuts attendus."""
+    assert client.get("/api/finds").status_code == 200
+    assert client.get("/api/tags").status_code == 200
+    assert client.get("/api/stats").status_code == 200
+    assert client.get("/api/recent").status_code == 200
+    res = client.post(
+        "/api/analyses",
+        json={"url": "https://vm.tiktok.com/example/", "pass": 0},
+    )
+    assert res.status_code == 202
+    assert client.get("/api/analyses/a1b2").status_code == 200
+    assert client.get("/api/results/q8Zr2xLk").status_code == 200

@@ -1,13 +1,19 @@
-# backend/src/wavesfinder/routers/finds.py — Routes CRUD de la bibliothèque (stub initial)
-"""Endpoints /api/finds pour lister, consulter, créer, modifier et supprimer des trouvailles."""
+# backend/src/wavesfinder/routers/finds.py — Routes CRUD /api/finds (logique : services/)
+"""Endpoints /api/finds pour lister, consulter, créer, modifier et supprimer des trouvailles.
 
-from datetime import UTC, datetime
+Routes en `def` (et non `async def`) : SQLAlchemy est synchrone, FastAPI les exécute alors
+dans son threadpool sans bloquer la boucle d'événements (qui sert aussi les flux SSE).
+"""
 
-from fastapi import APIRouter, Query, Response, status
+from typing import Annotated
 
-from wavesfinder.errors import ApiError, ErrorResponse
+from fastapi import APIRouter, Body, Depends, Query, Request, Response, status
+from sqlalchemy.orm import Session
+
+from wavesfinder.db import get_db
+from wavesfinder.errors import ErrorResponse
 from wavesfinder.schemas import (
-    FindCreate,
+    FindCreateBody,
     FindFromResultCreate,
     FindListResponse,
     FindOut,
@@ -16,62 +22,46 @@ from wavesfinder.schemas import (
     Platform,
     SortOrder,
 )
+from wavesfinder.services import finds as service
 
 router = APIRouter(tags=["finds"])
 
-_STUB_NOW = datetime(2026, 12, 1, 9, 12, tzinfo=UTC)
-_STUB_FIND = FindOut(
-    id=12,
-    title="Poker Face",
-    artist="Lady Gaga",
-    cover_url="https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/example.jpg",
-    source_url="https://www.tiktok.com/@x/video/123",
-    platform="tiktok",
-    edit_speed=0.84,
-    kind="slowed",
-    method="tempo",
-    passage_start=69.7,
-    passage_end=81.7,
-    note="le son de l'edit Jett",
-    tags=["pop", "slowed"],
-    favorite=True,
-    result_id="q8Zr2xLk",
-    spotify_search_url="https://open.spotify.com/search/Poker%20Face%20Lady%20Gaga",
-    created_at=_STUB_NOW,
-    updated_at=_STUB_NOW,
-)
+
+def _enabled_platforms(request: Request) -> list[str]:
+    """Sources de liens activées (WAVESFINDER_PLATFORMS), pour valider `source_url`."""
+    return request.app.state.settings.platforms
 
 
 @router.get("/finds", response_model=FindListResponse)
 def list_finds(
-    q: str | None = None,
+    q: str | None = Query(default=None, max_length=200),
     kind: Kind | None = None,
     platform: Platform | None = None,
     favorite: bool | None = None,
-    tag: str | None = None,
+    tag: str | None = Query(default=None, max_length=32),
     sort: SortOrder = "-created_at",
     limit: int = Query(default=24, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
+    db: Session = Depends(get_db),
 ) -> FindListResponse:
-    """Liste paginée et filtrée des trouvailles (stub)."""
-    _ = (q, kind, platform, favorite, tag, sort)
-    return FindListResponse(items=[_STUB_FIND], total=1, limit=limit, offset=offset)
+    """Liste paginée, filtrée (texte, type, plateforme, favori, tag) et triée."""
+    return service.list_finds(
+        db,
+        q=q,
+        kind=kind,
+        platform=platform,
+        favorite=favorite,
+        tag=tag,
+        sort=sort,
+        limit=limit,
+        offset=offset,
+    )
 
 
-@router.get(
-    "/finds/{id}",
-    response_model=FindOut,
-    responses={404: {"model": ErrorResponse}},
-)
-def get_find(id: int) -> FindOut:
-    """Retourne le détail d'une trouvaille par identifiant (stub)."""
-    if id != _STUB_FIND.id:
-        raise ApiError(
-            "find_not_found",
-            "Cette trouvaille n'existe pas (ou plus).",
-            status_code=status.HTTP_404_NOT_FOUND,
-        )
-    return _STUB_FIND
+@router.get("/finds/{id}", response_model=FindOut, responses={404: {"model": ErrorResponse}})
+def get_find(id: int, db: Session = Depends(get_db)) -> FindOut:
+    """Détail d'une trouvaille."""
+    return service.to_out(service.get_find(db, id))
 
 
 @router.post(
@@ -79,54 +69,36 @@ def get_find(id: int) -> FindOut:
     response_model=FindOut,
     status_code=status.HTTP_201_CREATED,
     responses={
+        404: {"model": ErrorResponse},
         409: {"model": ErrorResponse},
         422: {"model": ErrorResponse},
     },
 )
 def create_find(
-    payload: FindFromResultCreate | FindCreate,
+    payload: Annotated[FindCreateBody, Body()],
+    request: Request,
     response: Response,
+    db: Session = Depends(get_db),
 ) -> FindOut:
-    """Ajoute une trouvaille depuis un résultat ou à la main (stub)."""
-    response.headers["Location"] = f"/api/finds/{_STUB_FIND.id}"
+    """Ajoute une trouvaille : `{"result_id": ...}` depuis un résultat, ou saisie manuelle."""
     if isinstance(payload, FindFromResultCreate):
-        return _STUB_FIND
-    return _STUB_FIND.model_copy(
-        update={
-            "title": payload.title,
-            "artist": payload.artist,
-            "cover_url": None,
-            "source_url": payload.source_url,
-            "edit_speed": payload.edit_speed,
-            "method": payload.method,
-            "passage_start": payload.passage_start,
-            "passage_end": payload.passage_end,
-            "note": payload.note,
-            "tags": payload.tags,
-            "favorite": payload.favorite,
-            "result_id": None,
-        }
-    )
+        find = service.create_from_result(db, payload.result_id)
+    else:
+        find = service.create_manual(db, payload, _enabled_platforms(request))
+    response.headers["Location"] = f"/api/finds/{find.id}"
+    return service.to_out(find)
 
 
 @router.patch(
     "/finds/{id}",
     response_model=FindOut,
-    responses={
-        404: {"model": ErrorResponse},
-        422: {"model": ErrorResponse},
-    },
+    responses={404: {"model": ErrorResponse}, 422: {"model": ErrorResponse}},
 )
-def update_find(id: int, payload: FindUpdate) -> FindOut:
-    """Met à jour partiellement une trouvaille existante (stub)."""
-    if id != _STUB_FIND.id:
-        raise ApiError(
-            "find_not_found",
-            "Cette trouvaille n'existe pas (ou plus).",
-            status_code=status.HTTP_404_NOT_FOUND,
-        )
-    updates = payload.model_dump(exclude_unset=True)
-    return _STUB_FIND.model_copy(update=updates)
+def update_find(
+    id: int, payload: FindUpdate, request: Request, db: Session = Depends(get_db)
+) -> FindOut:
+    """Modification partielle : seuls les champs envoyés changent."""
+    return service.to_out(service.update_find(db, id, payload, _enabled_platforms(request)))
 
 
 @router.delete(
@@ -134,11 +106,6 @@ def update_find(id: int, payload: FindUpdate) -> FindOut:
     status_code=status.HTTP_204_NO_CONTENT,
     responses={404: {"model": ErrorResponse}},
 )
-def delete_find(id: int) -> None:
-    """Supprime définitivement une trouvaille (stub)."""
-    if id != _STUB_FIND.id:
-        raise ApiError(
-            "find_not_found",
-            "Cette trouvaille n'existe pas (ou plus).",
-            status_code=status.HTTP_404_NOT_FOUND,
-        )
+def delete_find(id: int, db: Session = Depends(get_db)) -> None:
+    """Suppression définitive. L'annulation côté interface refait un POST avec les données."""
+    service.delete_find(db, id)

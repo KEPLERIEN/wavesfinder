@@ -2,6 +2,7 @@
 """Gestion centralisée des erreurs API au format WavesFinder."""
 
 import logging
+from collections.abc import Sequence
 from typing import Any
 
 from fastapi import FastAPI, Request, status
@@ -49,6 +50,53 @@ class ApiError(Exception):
         self.headers = headers
 
 
+# Morceaux de `loc` qui ne sont pas des noms de champ : l'emplacement (body, query, path)
+# et les étiquettes de l'union de POST /api/finds (voir schemas.FindCreateBody)
+_LOC_NOISE = {"body", "query", "path", "header", "from_result", "manual"}
+
+# Messages français pour les erreurs Pydantic les plus courantes (le front peut les afficher)
+_MESSAGES = {
+    "missing": "Ce champ est obligatoire.",
+    "string_too_short": "Ce champ ne peut pas être vide.",
+    "string_too_long": "Ce texte est trop long ({max_length} caractères au plus).",
+    "string_pattern_mismatch": "Format invalide : minuscules, chiffres et tirets seulement.",
+    "too_long": "{max_length} éléments au plus.",
+    "greater_than_equal": "La valeur doit être supérieure ou égale à {ge}.",
+    "less_than_equal": "La valeur doit être inférieure ou égale à {le}.",
+    "greater_than": "La valeur doit être supérieure à {gt}.",
+    "literal_error": "Valeur non autorisée (attendu : {expected}).",
+    "json_invalid": "Le corps de la requête n'est pas du JSON valide.",
+}
+
+
+def _field_message(err: dict[str, Any]) -> str:
+    """Traduit une erreur Pydantic en message français court."""
+    ctx = err.get("ctx") or {}
+    if err.get("type") == "value_error" and "error" in ctx:
+        # Nos propres ValueError : on garde notre message, sans le préfixe « Value error, »
+        return str(ctx["error"])
+    template = _MESSAGES.get(str(err.get("type")))
+    if template is None:
+        return "Valeur invalide."
+    try:
+        return template.format(**ctx)
+    except (KeyError, IndexError):
+        return "Valeur invalide."
+
+
+def validation_fields(errors: Sequence[Any]) -> dict[str, str]:
+    """Construit le dictionnaire `fields` (nom du champ -> premier message) du contrat."""
+    fields: dict[str, str] = {}
+    for err in errors:
+        # Les index de liste sont retirés : une erreur sur tags[2] est rangée sous « tags »
+        parts = [
+            part for part in err.get("loc", ()) if isinstance(part, str) and part not in _LOC_NOISE
+        ]
+        name = ".".join(parts) or "body"
+        fields.setdefault(name, _field_message(err))
+    return fields
+
+
 def _error_payload(
     code: str,
     message: str,
@@ -80,19 +128,14 @@ def register_exception_handlers(app: FastAPI) -> None:
     async def handle_validation_error(
         _request: Request, exc: RequestValidationError
     ) -> JSONResponse:
-        # Conversion du format 422 natif de FastAPI vers le format contrat `validation_error`
-        fields: dict[str, str] = {}
-        for err in exc.errors():
-            loc = [str(part) for part in err.get("loc", ()) if part != "body"]
-            field_name = ".".join(loc) if loc else "body"
-            if field_name not in fields:
-                fields[field_name] = str(err.get("msg", "Valeur invalide."))
+        # Le format 422 natif de FastAPI est converti au format du contrat :
+        # {"error": {"code": "validation_error", "fields": {"title": "message"}}}
         return JSONResponse(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             content=_error_payload(
                 "validation_error",
                 "Certains champs sont invalides.",
-                fields=fields,
+                fields=validation_fields(exc.errors()),
             ),
         )
 
