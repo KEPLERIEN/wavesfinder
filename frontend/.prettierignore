@@ -1,0 +1,6 @@
+# frontend/.prettierignore — Fichiers que Prettier ne doit pas reformater
+.next
+node_modules
+pnpm-lock.yaml
+src/lib/api-schema.d.ts
+AGENTS.md

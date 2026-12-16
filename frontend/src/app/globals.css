@@ -1,0 +1,223 @@
+/* frontend/src/app/globals.css — Tokens de la direction artistique (@theme Tailwind v4) et styles de base */
+@import "tailwindcss";
+
+/*
+ * Palette fermée : on efface les couleurs par défaut de Tailwind pour que seules celles de la DA
+ * existent. Une classe « bg-red-500 » n'est alors plus générée, impossible de sortir du nuancier.
+ * Répartition visée : ~70 % de neutres sombres, ~20 % d'orange, ~10 % de violet.
+ */
+@theme {
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-black: #000000;
+
+  --color-bg: #0b0a0d;
+  --color-surface: #141218;
+  --color-surface-2: #1c1922;
+  --color-border: #2a2531;
+  --color-fg: #f3f0f5;
+  /* Toujours en couleur pleine, jamais en opacité réduite : 7,5:1 sur le fond (AA) */
+  --color-fg-muted: #a39dad;
+
+  /* Orange : action principale, marque, sped-up */
+  --color-orange: #ff6a13;
+  --color-orange-light: #ff8a3d;
+  --color-orange-deep: #e04e08;
+
+  /* Violet sobre : secondaire, slowed. violet-light pour le texte (8:1), violet seul ne passe pas AA */
+  --color-violet: #7a6caf;
+  --color-violet-light: #a99fd6;
+  --color-violet-deep: #4a3f73;
+
+  /* Le succès n'est pas vert : c'est le blanc, le son revient à sa forme pure */
+  --color-match: #ffffff;
+  /* Pas trouvé / désactivé : gris, jamais rouge. Contraste 2,9:1 : réservé aux formes, pas au texte */
+  --color-neutral: #5e5a66;
+
+  --radius-card: 14px;
+  --radius-control: 10px;
+
+  /* Easing de la marque : départ franc, arrivée très douce (sortie « expo ») */
+  --ease-brand: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --shadow-glow-orange: 0 0 0 1px rgb(255 106 19 / 0.35), 0 12px 40px -12px rgb(255 106 19 / 0.45);
+  --shadow-glow-violet: 0 0 0 1px rgb(122 108 175 / 0.35), 0 12px 40px -12px rgb(122 108 175 / 0.5);
+  --shadow-glow-match: 0 0 24px rgb(255 255 255 / 0.35);
+
+  --animate-word-in: word-in 600ms var(--ease-brand) both;
+  --animate-eq: eq 900ms ease-in-out infinite alternate;
+  --animate-overlay-in: fade-in 200ms var(--ease-brand);
+  --animate-overlay-out: fade-in 150ms ease-in reverse forwards;
+  --animate-dialog-in: dialog-in 220ms var(--ease-brand);
+  --animate-dialog-out: dialog-in 150ms ease-in reverse forwards;
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  /* Le dialogue grandit à peine (0,96 -> 1) : il « se pose » sans sauter à l'écran */
+  @keyframes dialog-in {
+    from {
+      opacity: 0;
+      transform: scale(0.96);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  @keyframes word-in {
+    from {
+      opacity: 0;
+      transform: translateY(0.35em);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  /* Barres du logo en égaliseur pendant une analyse (transform seulement : 60 fps) */
+  @keyframes eq {
+    from {
+      transform: scaleY(0.35);
+    }
+    to {
+      transform: scaleY(1);
+    }
+  }
+}
+
+/* inline : la classe pointe sur la variable posée par next/font, résolue au rendu */
+@theme inline {
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-display: var(--font-bricolage), var(--font-geist-sans), ui-sans-serif, sans-serif;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    background-color: var(--color-bg);
+    color: var(--color-fg);
+  }
+
+  body {
+    font-family: var(--font-sans);
+  }
+
+  ::selection {
+    background-color: rgb(255 106 19 / 0.35);
+    color: var(--color-fg);
+  }
+
+  /* Anneau de focus orange, visible uniquement au clavier (pas au clic souris) */
+  :focus-visible {
+    outline: 2px solid var(--color-orange);
+    outline-offset: 2px;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+}
+
+/* Tout chiffre (x1.25, 1:12, 412 ms) : Geist Mono à chasse fixe, rien ne « danse » quand il change */
+@utility nums {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- Transitions de page (React <ViewTransition>) --- */
+
+/* Les clics pendant l'animation passent à la page réelle */
+::view-transition {
+  pointer-events: none;
+}
+
+/* En-tête et menu restent fixes : seul le contenu glisse */
+::view-transition-group(site-header),
+::view-transition-group(site-nav) {
+  animation: none;
+  z-index: 100;
+}
+::view-transition-old(site-header),
+::view-transition-old(site-nav) {
+  display: none;
+}
+::view-transition-new(site-header),
+::view-transition-new(site-nav) {
+  animation: none;
+}
+
+/* Le contenu glisse dans le sens de la navigation (menu de gauche à droite) */
+::view-transition-old(.nav-forward) {
+  --slide-offset: -40px;
+  animation:
+    150ms ease-in both vt-fade reverse,
+    300ms var(--ease-brand) both vt-slide reverse;
+}
+::view-transition-new(.nav-forward) {
+  --slide-offset: 40px;
+  animation:
+    210ms ease-out 90ms both vt-fade,
+    300ms var(--ease-brand) both vt-slide;
+}
+::view-transition-old(.nav-back) {
+  --slide-offset: 40px;
+  animation:
+    150ms ease-in both vt-fade reverse,
+    300ms var(--ease-brand) both vt-slide reverse;
+}
+::view-transition-new(.nav-back) {
+  --slide-offset: -40px;
+  animation:
+    210ms ease-out 90ms both vt-fade,
+    300ms var(--ease-brand) both vt-slide;
+}
+
+@keyframes vt-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes vt-slide {
+  from {
+    translate: var(--slide-offset);
+  }
+  to {
+    translate: 0;
+  }
+}
+
+/* prefers-reduced-motion : plus aucun déplacement, seulement des changements instantanés */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

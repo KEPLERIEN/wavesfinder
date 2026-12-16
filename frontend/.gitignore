@@ -1,0 +1,27 @@
+# frontend/.gitignore — Fichiers générés par Next.js, pnpm et TypeScript à ne pas versionner
+
+# dépendances
+/node_modules
+/.pnp
+.pnp.*
+
+# tests et captures temporaires
+/coverage
+/test-results
+
+# next.js
+/.next/
+/out/
+/build
+next-env.d.ts
+*.tsbuildinfo
+
+# divers
+.DS_Store
+*.pem
+npm-debug.log*
+.pnpm-debug.log*
+
+# variables d'environnement : seul le modèle sans secret est versionné
+.env*
+!.env.example
