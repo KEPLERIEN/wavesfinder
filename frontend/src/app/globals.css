@@ -46,6 +46,31 @@
 
   --animate-word-in: word-in 600ms var(--ease-brand) both;
   --animate-eq: eq 900ms ease-in-out infinite alternate;
+  --animate-overlay-in: fade-in 200ms var(--ease-brand);
+  --animate-overlay-out: fade-in 150ms ease-in reverse forwards;
+  --animate-dialog-in: dialog-in 220ms var(--ease-brand);
+  --animate-dialog-out: dialog-in 150ms ease-in reverse forwards;
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  /* Le dialogue grandit à peine (0,96 -> 1) : il « se pose » sans sauter à l'écran */
+  @keyframes dialog-in {
+    from {
+      opacity: 0;
+      transform: scale(0.96);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
 
   @keyframes word-in {
     from {

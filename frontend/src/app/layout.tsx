@@ -5,6 +5,7 @@ import { GeistSans } from "geist/font/sans";
 import { Bricolage_Grotesque } from "next/font/google";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
+import { ToastProvider } from "@/components/ui/toast";
 import "./globals.css";
 
 // Geist est embarquée dans le paquet `geist` (aucun accès réseau au build) ;
@@ -43,12 +44,15 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         >
           Aller au contenu
         </a>
-        <SiteHeader />
-        {/* md:pt-6 : marge sous le menu pilule fixé en haut sur grand écran */}
-        <main id="contenu" className="flex flex-1 flex-col md:pt-6">
-          {children}
-        </main>
-        <SiteFooter />
+        {/* Toasts au-dessus de tout : un « Annuler » survit à un changement de page */}
+        <ToastProvider>
+          <SiteHeader />
+          {/* md:pt-6 : marge sous le menu pilule fixé en haut sur grand écran */}
+          <main id="contenu" className="flex flex-1 flex-col md:pt-6">
+            {children}
+          </main>
+          <SiteFooter />
+        </ToastProvider>
       </body>
     </html>
   );

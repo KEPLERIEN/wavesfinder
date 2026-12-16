@@ -5,6 +5,7 @@
  * Les icônes héritent de la couleur du texte (currentColor) : pas de couleurs de marque criardes.
  */
 import { siGithub, siInstagram, siTiktok, siYoutube, type SimpleIcon } from "simple-icons";
+import type { LinkPlatform } from "@/lib/links";
 
 type IconProps = { className?: string; title?: string };
 
@@ -27,3 +28,14 @@ export const TiktokIcon = (props: IconProps) => <BrandIcon icon={siTiktok} {...p
 export const YoutubeIcon = (props: IconProps) => <BrandIcon icon={siYoutube} {...props} />;
 export const InstagramIcon = (props: IconProps) => <BrandIcon icon={siInstagram} {...props} />;
 export const GithubIcon = (props: IconProps) => <BrandIcon icon={siGithub} {...props} />;
+
+const PLATFORM_ICONS: Record<LinkPlatform, SimpleIcon> = {
+  tiktok: siTiktok,
+  youtube: siYoutube,
+  instagram: siInstagram,
+};
+
+/** Icône de la plateforme d'un lien (TikTok, YouTube, Instagram). */
+export const PlatformIcon = ({ platform, ...props }: IconProps & { platform: LinkPlatform }) => (
+  <BrandIcon icon={PLATFORM_ICONS[platform]} {...props} />
+);
