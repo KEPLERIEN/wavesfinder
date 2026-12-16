@@ -1,0 +1,4 @@
+# frontend/pnpm-workspace.yaml — Réglages pnpm : paquets dont les scripts de build sont ignorés
+ignoredBuiltDependencies:
+  - sharp
+  - unrs-resolver
