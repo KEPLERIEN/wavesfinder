@@ -1,8 +1,10 @@
-// frontend/src/app/layout.tsx — Mise en page racine : langue, polices (Geist, Bricolage) et métadonnées
+// frontend/src/app/layout.tsx — Mise en page racine : polices, métadonnées, en-tête, contenu et pied de page
 import type { Metadata, Viewport } from "next";
 import { GeistMono } from "geist/font/mono";
 import { GeistSans } from "geist/font/sans";
 import { Bricolage_Grotesque } from "next/font/google";
+import { SiteFooter } from "@/components/layout/site-footer";
+import { SiteHeader } from "@/components/layout/site-header";
 import "./globals.css";
 
 // Geist est embarquée dans le paquet `geist` (aucun accès réseau au build) ;
@@ -34,7 +36,20 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="fr"
       className={`${GeistSans.variable} ${GeistMono.variable} ${bricolage.variable} h-full antialiased`}
     >
-      <body className="flex min-h-full flex-col bg-bg text-fg">{children}</body>
+      <body className="flex min-h-full flex-col bg-bg text-fg">
+        <a
+          href="#contenu"
+          className="sr-only z-[60] rounded-lg bg-orange px-4 py-2 font-medium text-bg focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+        >
+          Aller au contenu
+        </a>
+        <SiteHeader />
+        {/* md:pt-6 : marge sous le menu pilule fixé en haut sur grand écran */}
+        <main id="contenu" className="flex flex-1 flex-col md:pt-6">
+          {children}
+        </main>
+        <SiteFooter />
+      </body>
     </html>
   );
 }
